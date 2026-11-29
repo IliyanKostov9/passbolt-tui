@@ -1,4 +1,4 @@
 .PHONY: run
 run:
-	tui generate ./...
-	go run ./src
+	go tool tui generate ./internal/tui/...
+	go run ./cmd/passbolt

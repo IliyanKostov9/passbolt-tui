@@ -1,28 +1,28 @@
-package ui
+package tui
 
 import (
-	client "github.com/IliyanKostov9/passbolt-tui/src/passbolt"
+	client "github.com/IliyanKostov9/passbolt-tui/internal/passbolt"
 	tui "github.com/grindlemire/go-tui"
 )
 
-type configure struct {
+type setup struct {
 	address    *tui.State[string]
 	password   *tui.State[string]
 	privateKey *tui.State[string]
 }
 
-func Passbolt() *configure {
-	var configureState configure
+func Setup() *setup {
+	var setupState setup
 
 	passbolt, err := (client.NewClient())
 	if err != nil {
-		configureState = configure{
+		setupState = setup{
 			address:    tui.NewState(passbolt.GetAddress()),
 			password:   tui.NewState(passbolt.GetPassword()),
 			privateKey: tui.NewState(passbolt.GetPrivateKey()),
 		}
 	} else {
-		configureState = configure{
+		setupState = setup{
 			address:    tui.NewState(""),
 			password:   tui.NewState(""),
 			privateKey: tui.NewState(""),
@@ -54,20 +54,20 @@ func Passbolt() *configure {
 		}),
 	)
 
-	return &configureState
+	return &setupState
 }
 
-func (configure *configure) KeyMap() tui.KeyMap {
+func (setup *setup) KeyMap() tui.KeyMap {
 	return tui.KeyMap{
 		tui.On(tui.KeyEscape, func(ke tui.KeyEvent) { ke.App().Stop() }),
 	}
 }
 
-func (configure *configure) Watchers() []tui.Watcher {
+func (setup *setup) Watchers() []tui.Watcher {
 	return []tui.Watcher{}
 }
 
-templ (configure *configure) Render() {
+templ (setup *setup) Render() {
 	<div class="flex-col items-center justify-center h-full">
 		<div class="border-rounded border-cyan p-2 gap-1 flex-col items-center">
 			<span class="text-cyan font-bold">Passbolt TUI</span>

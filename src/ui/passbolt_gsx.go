@@ -4,64 +4,72 @@
 package ui
 
 import (
+	client "github.com/IliyanKostov9/passbolt-tui/src/passbolt"
 	tui "github.com/grindlemire/go-tui"
 )
 
 type configure struct {
-	address    *tui.NewInput
-	password   *tui.NewInput
-	privateKey *tui.NewInput
+	address    *tui.State[string]
+	password   *tui.State[string]
+	privateKey *tui.State[string]
 }
 
-func Passbolt() *input {
-	if client := (NewClient{}); client != nil {
-		return &input{
-			address: tui.NewInput(
-				tui.WithInputWidth(30),
-				tui.WithInputBorder(tui.BorderRounded),
-				tui.WithInputPlaceholder("Type your address here..."),
-				tui.WithInputOnSubmit(func(address string) {
-					client.address = address
-				}),
-			),
-			password: tui.NewInput(
-				tui.WithInputWidth(30),
-				tui.WithInputBorder(tui.BorderRounded),
-				tui.WithInputPlaceholder("Type your password here..."),
-				tui.WithInputOnSubmit(func(password string) {
-					client.password = password
-				}),
-			),
-			privateKey: tui.NewInput(
-				tui.WithInputWidth(30),
-				tui.WithInputBorder(tui.BorderRounded),
-				tui.WithInputPlaceholder("Either type the path to the private key or paste it here..."),
-				tui.WithInputOnSubmit(func(privateKey string) {
-					client.privateKey = privateKey
-				}),
-			),
+func Passbolt() *configure {
+	var configureState configure
+
+	if passbolt, err := (client.NewClient()); err != nil {
+		configureState = configure{
+			address:    tui.NewState(passbolt.GetAddress()),
+			password:   tui.NewState(passbolt.GetPassword()),
+			privateKey: tui.NewState(passbolt.GetPrivateKey()),
 		}
 	} else {
-		return &input{
-			address:    tui.NewState(client.address),
-			password:   tui.NewState(client.password),
-			privateKey: tui.NewState(client.privateKey),
+		configureState = configure{
+			address:    tui.NewState(""),
+			password:   tui.NewState(""),
+			privateKey: tui.NewState(""),
 		}
 	}
 
+	addressInput := tui.NewInput(
+		tui.WithInputWidth(30),
+		tui.WithInputBorder(tui.BorderRounded),
+		tui.WithInputPlaceholder("Type your address here..."),
+		tui.WithInputOnSubmit(func(address string) {
+			passbolt.SetAddress(address)
+		}),
+	)
+	passwordInput := tui.NewInput(
+		tui.WithInputWidth(30),
+		tui.WithInputBorder(tui.BorderRounded),
+		tui.WithInputPlaceholder("Type your password here..."),
+		tui.WithInputOnSubmit(func(password string) {
+			passbolt.SetPassword(password)
+		}),
+	)
+	privateKeyInput := tui.NewInput(
+		tui.WithInputWidth(30),
+		tui.WithInputBorder(tui.BorderRounded),
+		tui.WithInputPlaceholder("Either type the path to the private key or paste it here..."),
+		tui.WithInputOnSubmit(func(privateKey string) {
+			passbolt.SetPrivateKey(privateKey)
+		}),
+	)
+
+	return &configureState
 }
 
-func (input *input) KeyMap() tui.KeyMap {
+func (configure *configure) KeyMap() tui.KeyMap {
 	return tui.KeyMap{
 		tui.On(tui.KeyEscape, func(ke tui.KeyEvent) { ke.App().Stop() }),
 	}
 }
 
-func (input *input) Watchers() []tui.Watcher {
+func (configure *configure) Watchers() []tui.Watcher {
 	return []tui.Watcher{}
 }
 
-func (input *input) Render(app *tui.App) *tui.Element {
+func (configure *configure) Render(app *tui.App) *tui.Element {
 	__tui_0 := tui.New(
 		tui.WithDisplay(tui.DisplayFlex), tui.WithDirection(tui.Column),
 		tui.WithAlign(tui.AlignCenter),
@@ -91,8 +99,29 @@ func (input *input) Render(app *tui.App) *tui.Element {
 	return __tui_0
 }
 
+// bindAppFields is generated. It wires the component's *tui.App,
+// State, Events, and TextArea fields to app. When you override BindApp,
+// call this helper instead of hand-maintaining the delegation list.
+func (configure *configure) bindAppFields(app *tui.App) {
+	if configure.address != nil {
+		configure.address.BindApp(app)
+	}
+	if configure.password != nil {
+		configure.password.BindApp(app)
+	}
+	if configure.privateKey != nil {
+		configure.privateKey.BindApp(app)
+	}
+}
+
+func (configure *configure) BindApp(app *tui.App) {
+	configure.bindAppFields(app)
+}
+
+var _ tui.AppBinder = (*configure)(nil)
+
 // Compile-time interface satisfaction checks.
 var (
-	_ tui.KeyListener     = (*input)(nil)
-	_ tui.WatcherProvider = (*input)(nil)
+	_ tui.KeyListener     = (*configure)(nil)
+	_ tui.WatcherProvider = (*configure)(nil)
 )

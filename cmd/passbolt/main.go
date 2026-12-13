@@ -4,13 +4,13 @@ import (
 	"fmt"
 	"os"
 
-	passboltTui "github.com/IliyanKostov9/passbolt-tui/internal/tui"
+	register "github.com/IliyanKostov9/passbolt-tui/internal/tui"
 	tui "github.com/grindlemire/go-tui"
 )
 
 func main() {
 	app, err := tui.NewApp(
-		tui.WithRootComponent(passboltTui.Setup()),
+		tui.WithRootComponent(register.Init()),
 	)
 
 	if err != nil {

@@ -9,20 +9,20 @@ import (
 	"github.com/joho/godotenv"
 )
 
-type client struct {
+type Client struct {
 	address    string
 	password   string
 	privateKey string
 }
 
-func NewClient() (*client, error) {
+func NewClient() (*Client, error) {
 	if err := godotenv.Load(".env"); err != nil {
 		slog.Warn(".env file is not found! Using the cli arguments...")
 
-		return &client{address: "", password: "", privateKey: ""}, err
+		return &Client{address: "", password: "", privateKey: ""}, err
 	}
 
-	return &client{
+	return &Client{
 		address:    os.Getenv("PASSBOLT_ADDRESS"),
 		password:   os.Getenv("PASSBOLT_PASSWORD"),
 		privateKey: readFileByPath("PASSBOLT_PRIVATE_KEY"),
@@ -30,27 +30,27 @@ func NewClient() (*client, error) {
 
 }
 
-func (c *client) SetAddress(address string) {
+func (c *Client) SetAddress(address string) {
 	c.address = address
 }
 
-func (c *client) SetPassword(password string) {
+func (c *Client) SetPassword(password string) {
 	c.password = password
 }
 
-func (c *client) SetPrivateKey(privateKey string) {
+func (c *Client) SetPrivateKey(privateKey string) {
 	c.privateKey = readFileByPath(os.Getenv("PASSBOLT_PRIVATE_KEY"))
 }
 
-func (c *client) GetAddress() string {
+func (c *Client) GetAddress() string {
 	return c.address
 }
 
-func (c *client) GetPassword() string {
+func (c *Client) GetPassword() string {
 	return c.password
 }
 
-func (c *client) GetPrivateKey() string {
+func (c *Client) GetPrivateKey() string {
 	return c.privateKey
 }
 

@@ -2,13 +2,15 @@ package main
 
 import (
 	"fmt"
-	tui "github.com/grindlemire/go-tui"
 	"os"
+
+	register "github.com/IliyanKostov9/passbolt-tui/internal/tui"
+	tui "github.com/grindlemire/go-tui"
 )
 
 func main() {
 	app, err := tui.NewApp(
-		tui.WithRootComponent(Hello()),
+		tui.WithRootComponent(register.Init()),
 	)
 
 	if err != nil {

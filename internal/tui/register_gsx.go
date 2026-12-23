@@ -4,34 +4,56 @@
 package tui
 
 import (
-	"fmt"
-
+	"github.com/IliyanKostov9/passbolt-tui/internal/passbolt"
 	tui "github.com/grindlemire/go-tui"
 )
 
+type submitBtn struct {
+	reference *tui.Ref
+	status    *tui.State[string]
+	focused   *tui.State[bool]
+}
+
 type formRegister struct {
-	submitBtn  *tui.Ref
+	submitBtn  submitBtn
 	address    *tui.State[string]
 	password   *tui.State[string]
 	privateKey *tui.State[string]
 }
 
 func Init() *formRegister {
+	client, _ := passbolt.NewClient()
+
 	return &formRegister{
-		submitBtn:  tui.NewRef(),
-		address:    tui.NewState(""),
-		password:   tui.NewState(""),
-		privateKey: tui.NewState(""),
+		submitBtn: submitBtn{
+			reference: tui.NewRef(),
+			status:    tui.NewState("[Submit]"),
+			focused:   tui.NewState(false),
+		},
+		address:    tui.NewState(client.GetAddress()),
+		password:   tui.NewState(client.GetPassword()),
+		privateKey: tui.NewState(client.GetPrivateKey()),
 	}
 }
 
 func (form *formRegister) submit() {
-	fmt.Print("OK: " + form.address.Get())
+	if el := form.submitBtn.reference.El(); el != nil {
+		form.submitBtn.status.Set("Submitted!")
+	}
+}
+
+func (form *formRegister) submitLabel() string {
+	if form.submitBtn.focused.Get() {
+		return "[Submit]"
+	}
+	return "Submitted!"
 }
 
 func (form *formRegister) KeyMap() tui.KeyMap {
 	return tui.KeyMap{
 		tui.On(tui.KeyEscape, func(ke tui.KeyEvent) { ke.App().Stop() }),
+		tui.On(tui.KeyCtrlJ, func(ke tui.KeyEvent) { ke.App().FocusPrev() }),
+		tui.On(tui.KeyCtrlK, func(ke tui.KeyEvent) { ke.App().FocusNext() }),
 	}
 }
 
@@ -66,7 +88,7 @@ func (form *formRegister) Render(app *tui.App) *tui.Element {
 			tui.WithInputBorder(tui.BorderRounded),
 			tui.WithInputAutoFocus(true),
 			tui.WithInputPlaceholder("Type your address"),
-			tui.WithInputOnSubmit(func(string) { form.submit() }),
+			tui.WithInputOnChange(func(text string) { form.address.Set(text) }),
 		)
 	})
 	__tui_1.AddChild(__tui_3)
@@ -77,13 +99,17 @@ func (form *formRegister) Render(app *tui.App) *tui.Element {
 			tui.WithInputBorder(tui.BorderRounded),
 			tui.WithInputAutoFocus(true),
 			tui.WithInputPlaceholder("Type your password..."),
-			tui.WithInputOnSubmit(func(string) { form.submit() }),
+			tui.WithInputOnChange(func(text string) { form.password.Set(text) }),
 		)
 	})
 	__tui_1.AddChild(__tui_4)
-	__tui_5 := tui.New()
-	form.submitBtn.Set(__tui_5)
-	__tui_6 := tui.New(tui.WithText("Submit"))
+	__tui_5 := tui.New(
+		tui.WithOnActivate(form.submit),
+		tui.WithOnFocus(func() { return "<span class='text-[#ff6600]'>Submit</span>" }),
+		tui.WithOnBlur(func() { return "Submit" }),
+	)
+	form.submitBtn.reference.Set(__tui_5)
+	__tui_6 := tui.New(tui.WithText(form.submitLabel()))
 	__tui_5.AddChild(__tui_6)
 	__tui_1.AddChild(__tui_5)
 	__tui_7 := tui.New(
@@ -95,6 +121,23 @@ func (form *formRegister) Render(app *tui.App) *tui.Element {
 
 	return __tui_0
 }
+
+// updatePropsFields is generated. It copies prop fields from fresh onto
+// the receiver. When you override UpdateProps, call this helper instead
+// of hand-maintaining the copy list.
+func (form *formRegister) updatePropsFields(fresh tui.Component) {
+	f, ok := fresh.(*formRegister)
+	if !ok {
+		return
+	}
+	form.submitBtn = f.submitBtn
+}
+
+func (form *formRegister) UpdateProps(fresh tui.Component) {
+	form.updatePropsFields(fresh)
+}
+
+var _ tui.PropsUpdater = (*formRegister)(nil)
 
 // bindAppFields is generated. It wires the component's *tui.App,
 // State, Events, and TextArea fields to app. When you override BindApp,

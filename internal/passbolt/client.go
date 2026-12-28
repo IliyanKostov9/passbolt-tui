@@ -25,7 +25,7 @@ func NewClient() (*Client, error) {
 	return &Client{
 		address:    os.Getenv("PASSBOLT_ADDRESS"),
 		password:   os.Getenv("PASSBOLT_PASSWORD"),
-		privateKey: readFileByPath("PASSBOLT_PRIVATE_KEY"),
+		privateKey: readFileByPath(os.Getenv("PASSBOLT_PRIVATE_KEY")),
 	}, nil
 
 }
@@ -57,7 +57,7 @@ func (c *Client) GetPrivateKey() string {
 func readFileByPath(path string) string {
 	file, err := os.Open(path)
 	if err != nil {
-		slog.Error("Path: " + file.Name() + " is wrong!")
+		slog.Error("Path: " + path + " is wrong!\nException: " + err.Error())
 		os.Exit(1)
 	}
 

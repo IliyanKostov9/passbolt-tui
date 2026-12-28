@@ -67,8 +67,8 @@ templ (form *formRegister) Render() {
 			<button
 				ref={form.submitBtn.reference}
 				onActivate={form.submit}
-				onFocus={func () {return "<span class='text-[#ff6600]'>Submit</span>"}}
-				onBlur={func() {return "Submit"}}
+				// onFocus={func () {return "<span class='text-[#ff6600]'>Submit</span>"}}
+				// onBlur={func() {return "Submit"}}
 			>{form.submitLabel()}</button>
 			<br />
 		</div>

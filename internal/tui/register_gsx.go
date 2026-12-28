@@ -105,8 +105,6 @@ func (form *formRegister) Render(app *tui.App) *tui.Element {
 	__tui_1.AddChild(__tui_4)
 	__tui_5 := tui.New(
 		tui.WithOnActivate(form.submit),
-		tui.WithOnFocus(func() { return "<span class='text-[#ff6600]'>Submit</span>" }),
-		tui.WithOnBlur(func() { return "Submit" }),
 	)
 	form.submitBtn.reference.Set(__tui_5)
 	__tui_6 := tui.New(tui.WithText(form.submitLabel()))

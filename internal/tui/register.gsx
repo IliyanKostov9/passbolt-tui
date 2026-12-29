@@ -6,25 +6,27 @@ import (
 	tui "github.com/grindlemire/go-tui"
 )
 
-type formRegister struct {
-	submitted  *tui.State[bool]
-	address    *tui.State[string]
-	password   *tui.State[string]
-	privateKey *tui.State[string]
+type registerApp struct {
+	submitted     *tui.State[bool]
+	submitFocused *tui.State[bool]
+	address       *tui.State[string]
+	password      *tui.State[string]
+	privateKey    *tui.State[string]
 }
 
-func Init() *formRegister {
+func Register() *registerApp {
 	client, _ := passbolt.NewClient()
 
-	return &formRegister{
-		submitted:  tui.NewState(false),
-		address:    tui.NewState(client.GetAddress()),
-		password:   tui.NewState(client.GetPassword()),
-		privateKey: tui.NewState(client.GetPrivateKey()),
+	return &registerApp{
+		submitted:     tui.NewState(false),
+		submitFocused: tui.NewState(false),
+		address:       tui.NewState(client.GetAddress()),
+		password:      tui.NewState(client.GetPassword()),
+		privateKey:    tui.NewState(client.GetPrivateKey()),
 	}
 }
 
-func (form *formRegister) submit() {
+func (form *registerApp) submit() {
 	if form.address.Get() != "" && form.password.Get() != "" && form.privateKey.Get() != "" {
 		return
 	}
@@ -33,19 +35,19 @@ func (form *formRegister) submit() {
 	form.submitted.Set(true)
 }
 
-func (form *formRegister) KeyMap() tui.KeyMap {
+func (form *registerApp) KeyMap() tui.KeyMap {
 	return tui.KeyMap{
 		tui.On(tui.KeyEscape, func(ke tui.KeyEvent) { ke.App().Stop() }),
-		tui.On(tui.KeyCtrlJ, func(ke tui.KeyEvent) { ke.App().FocusPrev() }),
-		tui.On(tui.KeyCtrlK, func(ke tui.KeyEvent) { ke.App().FocusNext() }),
+		tui.OnPreemptStop(tui.Rune('j').Alt(), func(ke tui.KeyEvent) { ke.App().FocusPrev() }),
+		tui.OnPreemptStop(tui.Rune('k').Alt(), func(ke tui.KeyEvent) { ke.App().FocusNext() }),
 	}
 }
 
-func (form *formRegister) Watchers() []tui.Watcher {
+func (form *registerApp) Watchers() []tui.Watcher {
 	return []tui.Watcher{}
 }
 
-templ (form *formRegister) Render() {
+templ (form *registerApp) Render() {
 	<div class="flex-col items-center justify-center h-full">
 		<span class="text-cyan font-bold">Passbolt TUI (by Iliyan Kostov)</span>
 		if form.submitted.Get() {
@@ -67,7 +69,19 @@ templ (form *formRegister) Render() {
 					<textarea value={form.privateKey} width={40} maxHeight={6} border={tui.BorderRounded} placeholder="Either paste the contents of the private key or define the path" focusColor={tui.BrightGreen} onSubmit={func(text string) {form.privateKey.Set(text)}} />
 				</div>
 				<div class="flex justify-center gap-1 pt-1">
-					<button class="font-bold" onActivate={form.submit}>{"[Submit]"}</button>
+					<button
+						class="font-bold"
+						onActivate={form.submit}
+						focusColor={tui.BrightGreen}
+						onFocus={func() {form.submitFocused.Set(true)}}
+						onBlur={func() {form.submitFocused.Set(false)}}
+					>
+						if form.submitFocused.Get() {
+							<span class="text-green font-bold">[Submit]</span>
+						} else {
+							{"[Submit]"}
+						}
+					</button>
 				</div>
 			</div>
 		}

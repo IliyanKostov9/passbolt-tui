@@ -10,25 +10,27 @@ import (
 	tui "github.com/grindlemire/go-tui"
 )
 
-type formRegister struct {
-	submitted  *tui.State[bool]
-	address    *tui.State[string]
-	password   *tui.State[string]
-	privateKey *tui.State[string]
+type registerApp struct {
+	submitted     *tui.State[bool]
+	submitFocused *tui.State[bool]
+	address       *tui.State[string]
+	password      *tui.State[string]
+	privateKey    *tui.State[string]
 }
 
-func Init() *formRegister {
+func Register() *registerApp {
 	client, _ := passbolt.NewClient()
 
-	return &formRegister{
-		submitted:  tui.NewState(false),
-		address:    tui.NewState(client.GetAddress()),
-		password:   tui.NewState(client.GetPassword()),
-		privateKey: tui.NewState(client.GetPrivateKey()),
+	return &registerApp{
+		submitted:     tui.NewState(false),
+		submitFocused: tui.NewState(false),
+		address:       tui.NewState(client.GetAddress()),
+		password:      tui.NewState(client.GetPassword()),
+		privateKey:    tui.NewState(client.GetPrivateKey()),
 	}
 }
 
-func (form *formRegister) submit() {
+func (form *registerApp) submit() {
 	if form.address.Get() != "" && form.password.Get() != "" && form.privateKey.Get() != "" {
 		return
 	}
@@ -37,19 +39,19 @@ func (form *formRegister) submit() {
 	form.submitted.Set(true)
 }
 
-func (form *formRegister) KeyMap() tui.KeyMap {
+func (form *registerApp) KeyMap() tui.KeyMap {
 	return tui.KeyMap{
 		tui.On(tui.KeyEscape, func(ke tui.KeyEvent) { ke.App().Stop() }),
-		tui.On(tui.KeyCtrlJ, func(ke tui.KeyEvent) { ke.App().FocusPrev() }),
-		tui.On(tui.KeyCtrlK, func(ke tui.KeyEvent) { ke.App().FocusNext() }),
+		tui.OnPreemptStop(tui.Rune('j').Alt(), func(ke tui.KeyEvent) { ke.App().FocusPrev() }),
+		tui.OnPreemptStop(tui.Rune('k').Alt(), func(ke tui.KeyEvent) { ke.App().FocusNext() }),
 	}
 }
 
-func (form *formRegister) Watchers() []tui.Watcher {
+func (form *registerApp) Watchers() []tui.Watcher {
 	return []tui.Watcher{}
 }
 
-func (form *formRegister) Render(app *tui.App) *tui.Element {
+func (form *registerApp) Render(app *tui.App) *tui.Element {
 	__tui_0 := tui.New(
 		tui.WithDisplay(tui.DisplayFlex), tui.WithDirection(tui.Column),
 		tui.WithAlign(tui.AlignCenter),
@@ -153,10 +155,20 @@ func (form *formRegister) Render(app *tui.App) *tui.Element {
 		)
 		__tui_15 := tui.New(
 			tui.WithOnActivate(form.submit),
+			tui.WithOnFocus(func() { form.submitFocused.Set(true) }),
+			tui.WithOnBlur(func() { form.submitFocused.Set(false) }),
 			tui.WithTextStyle(tui.NewStyle().Bold()),
 		)
-		__tui_16 := tui.New(tui.WithText("[Submit]"))
-		__tui_15.AddChild(__tui_16)
+		if form.submitFocused.Get() {
+			__tui_16 := tui.New(
+				tui.WithText("[Submit]"),
+				tui.WithTextStyle(tui.NewStyle().Foreground(tui.Green).Bold()),
+			)
+			__tui_15.AddChild(__tui_16)
+		} else {
+			__tui_17 := tui.New(tui.WithText("[Submit]"))
+			__tui_15.AddChild(__tui_17)
+		}
 		__tui_14.AddChild(__tui_15)
 		__tui_4.AddChild(__tui_14)
 		__tui_0.AddChild(__tui_4)
@@ -168,9 +180,12 @@ func (form *formRegister) Render(app *tui.App) *tui.Element {
 // bindAppFields is generated. It wires the component's *tui.App,
 // State, Events, and TextArea fields to app. When you override BindApp,
 // call this helper instead of hand-maintaining the delegation list.
-func (form *formRegister) bindAppFields(app *tui.App) {
+func (form *registerApp) bindAppFields(app *tui.App) {
 	if form.submitted != nil {
 		form.submitted.BindApp(app)
+	}
+	if form.submitFocused != nil {
+		form.submitFocused.BindApp(app)
 	}
 	if form.address != nil {
 		form.address.BindApp(app)
@@ -183,14 +198,14 @@ func (form *formRegister) bindAppFields(app *tui.App) {
 	}
 }
 
-func (form *formRegister) BindApp(app *tui.App) {
+func (form *registerApp) BindApp(app *tui.App) {
 	form.bindAppFields(app)
 }
 
-var _ tui.AppBinder = (*formRegister)(nil)
+var _ tui.AppBinder = (*registerApp)(nil)
 
 // Compile-time interface satisfaction checks.
 var (
-	_ tui.KeyListener     = (*formRegister)(nil)
-	_ tui.WatcherProvider = (*formRegister)(nil)
+	_ tui.KeyListener     = (*registerApp)(nil)
+	_ tui.WatcherProvider = (*registerApp)(nil)
 )

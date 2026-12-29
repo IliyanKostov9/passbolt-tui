@@ -10,7 +10,7 @@ import (
 
 func main() {
 	app, err := tui.NewApp(
-		tui.WithRootComponent(register.Init()),
+		tui.WithRootComponent(register.Register()),
 	)
 
 	if err != nil {

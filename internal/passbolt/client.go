@@ -2,11 +2,13 @@ package passbolt
 
 import (
 	"bufio"
+	"context"
 	"log/slog"
 	"os"
 	"strings"
 
 	"github.com/joho/godotenv"
+	api "github.com/passbolt/go-passbolt/api"
 )
 
 type Client struct {
@@ -28,6 +30,24 @@ func NewClient() (*Client, error) {
 		privateKey: readFileByPath(os.Getenv("PASSBOLT_PRIVATE_KEY")),
 	}, nil
 
+}
+
+func NewClientWithCredentials(address string, password string, privateKey string) *Client {
+	return &Client{address: address, password: password, privateKey: privateKey}
+}
+
+func (c *Client) Login() bool {
+	instance, err := api.NewClient(nil, "", c.address, c.privateKey, c.password)
+	if err != nil {
+		panic(err)
+	}
+
+	ctx := context.TODO()
+	if err = instance.Login(ctx); err != nil {
+		panic(err)
+	}
+
+	return true
 }
 
 func (c *Client) SetAddress(address string) {

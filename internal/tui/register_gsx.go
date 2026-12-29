@@ -6,27 +6,31 @@ package tui
 import (
 	"log/slog"
 
-	"github.com/IliyanKostov9/passbolt-tui/internal/passbolt"
+	passbolt "github.com/IliyanKostov9/passbolt-tui/internal/passbolt"
 	tui "github.com/grindlemire/go-tui"
 )
 
 type registerApp struct {
-	submitted     *tui.State[bool]
-	submitFocused *tui.State[bool]
-	address       *tui.State[string]
-	password      *tui.State[string]
-	privateKey    *tui.State[string]
+	submitted      *tui.State[bool]
+	loginSuccesful *tui.State[bool]
+	submitFocused  *tui.State[bool]
+	address        *tui.State[string]
+	password       *tui.State[string]
+	privateKey     *tui.State[string]
+	client         *passbolt.Client
 }
 
 func Register() *registerApp {
 	client, _ := passbolt.NewClient()
 
 	return &registerApp{
-		submitted:     tui.NewState(false),
-		submitFocused: tui.NewState(false),
-		address:       tui.NewState(client.GetAddress()),
-		password:      tui.NewState(client.GetPassword()),
-		privateKey:    tui.NewState(client.GetPrivateKey()),
+		submitted:      tui.NewState(false),
+		loginSuccesful: tui.NewState(false),
+		submitFocused:  tui.NewState(false),
+		address:        tui.NewState(client.GetAddress()),
+		password:       tui.NewState(client.GetPassword()),
+		privateKey:     tui.NewState(client.GetPrivateKey()),
+		client:         client,
 	}
 }
 
@@ -34,9 +38,17 @@ func (form *registerApp) submit() {
 	if form.address.Get() != "" && form.password.Get() != "" && form.privateKey.Get() != "" {
 		return
 	}
+	form.client = &passbolt.NewClientWithCredentials(form.address, form.password, form.privateKey)
 
-	slog.Info("Form submitted!")
-	form.submitted.Set(true)
+	if form.client.Login() {
+		slog.Info("Login succesful!")
+		form.submitted.Set(true)
+		form.loginSuccesful.Set(true)
+	} else {
+		slog.Info("Login failed!")
+		form.loginSuccesful.Set(false)
+	}
+
 }
 
 func (form *registerApp) KeyMap() tui.KeyMap {
@@ -45,10 +57,6 @@ func (form *registerApp) KeyMap() tui.KeyMap {
 		tui.OnPreemptStop(tui.Rune('j').Alt(), func(ke tui.KeyEvent) { ke.App().FocusPrev() }),
 		tui.OnPreemptStop(tui.Rune('k').Alt(), func(ke tui.KeyEvent) { ke.App().FocusNext() }),
 	}
-}
-
-func (form *registerApp) Watchers() []tui.Watcher {
-	return []tui.Watcher{}
 }
 
 func (form *registerApp) Render(app *tui.App) *tui.Element {
@@ -63,7 +71,7 @@ func (form *registerApp) Render(app *tui.App) *tui.Element {
 		tui.WithTextStyle(tui.NewStyle().Foreground(tui.Cyan).Bold()),
 	)
 	__tui_0.AddChild(__tui_1)
-	if form.submitted.Get() {
+	if form.loginSuccesful.Get() {
 		__tui_2 := tui.New(
 			tui.WithBorder(tui.BorderRounded),
 			tui.WithBorderStyle(tui.NewStyle().Foreground(tui.Cyan)),
@@ -172,10 +180,29 @@ func (form *registerApp) Render(app *tui.App) *tui.Element {
 		__tui_14.AddChild(__tui_15)
 		__tui_4.AddChild(__tui_14)
 		__tui_0.AddChild(__tui_4)
+		__tui_18 := HelperBar()
+		__tui_0.AddChild(__tui_18.Root)
 	}
 
 	return __tui_0
 }
+
+// updatePropsFields is generated. It copies prop fields from fresh onto
+// the receiver. When you override UpdateProps, call this helper instead
+// of hand-maintaining the copy list.
+func (form *registerApp) updatePropsFields(fresh tui.Component) {
+	f, ok := fresh.(*registerApp)
+	if !ok {
+		return
+	}
+	form.client = f.client
+}
+
+func (form *registerApp) UpdateProps(fresh tui.Component) {
+	form.updatePropsFields(fresh)
+}
+
+var _ tui.PropsUpdater = (*registerApp)(nil)
 
 // bindAppFields is generated. It wires the component's *tui.App,
 // State, Events, and TextArea fields to app. When you override BindApp,
@@ -183,6 +210,9 @@ func (form *registerApp) Render(app *tui.App) *tui.Element {
 func (form *registerApp) bindAppFields(app *tui.App) {
 	if form.submitted != nil {
 		form.submitted.BindApp(app)
+	}
+	if form.loginSuccesful != nil {
+		form.loginSuccesful.BindApp(app)
 	}
 	if form.submitFocused != nil {
 		form.submitFocused.BindApp(app)
@@ -204,8 +234,113 @@ func (form *registerApp) BindApp(app *tui.App) {
 
 var _ tui.AppBinder = (*registerApp)(nil)
 
+type HelperBarView struct {
+	Root      *tui.Element
+	watchers  []tui.Watcher
+	bindApp   func(*tui.App)
+	unbindApp func()
+}
+
+func (v *HelperBarView) UnbindApp() {
+	if v.unbindApp != nil {
+		v.unbindApp()
+	}
+}
+
+func (v *HelperBarView) GetRoot() *tui.Element { return v.Root }
+
+func (v *HelperBarView) GetWatchers() []tui.Watcher { return v.watchers }
+
+func (v *HelperBarView) Render(app *tui.App) *tui.Element { return v.Root }
+
+func (v *HelperBarView) BindApp(app *tui.App) {
+	if v.bindApp != nil {
+		v.bindApp(app)
+	}
+}
+
+func (v *HelperBarView) UpdateProps(fresh tui.Component) {
+	f, ok := fresh.(*HelperBarView)
+	if !ok {
+		return
+	}
+	v.Root = f.Root
+	v.watchers = f.watchers
+	v.bindApp = f.bindApp
+	v.unbindApp = f.unbindApp
+}
+
+var _ tui.AppBinder = (*HelperBarView)(nil)
+
+var _ tui.AppUnbinder = (*HelperBarView)(nil)
+
+var _ tui.PropsUpdater = (*HelperBarView)(nil)
+
+func HelperBar() *HelperBarView {
+	var view HelperBarView
+	var watchers []tui.Watcher
+
+	__tui_0 := tui.New(
+		tui.WithWidthPercent(100.00),
+		tui.WithGap(2),
+		tui.WithFlexShrink(0),
+		tui.WithDisplay(tui.DisplayFlex), tui.WithDirection(tui.Row),
+		tui.WithJustify(tui.JustifyCenter),
+		tui.WithPaddingTRBL(0, 1, 0, 1),
+	)
+	__tui_1 := tui.New(
+		tui.WithText("Alt+J"),
+		tui.WithTextStyle(tui.NewStyle().Bold().Foreground(tui.Magenta)),
+	)
+	__tui_0.AddChild(__tui_1)
+	__tui_2 := tui.New(
+		tui.WithText("Previous"),
+	)
+	__tui_0.AddChild(__tui_2)
+	__tui_3 := tui.New(
+		tui.WithText("Alt+K"),
+		tui.WithTextStyle(tui.NewStyle().Bold().Foreground(tui.Magenta)),
+	)
+	__tui_0.AddChild(__tui_3)
+	__tui_4 := tui.New(
+		tui.WithText("Next"),
+	)
+	__tui_0.AddChild(__tui_4)
+	__tui_5 := tui.New(
+		tui.WithText("Enter"),
+		tui.WithTextStyle(tui.NewStyle().Bold().Foreground(tui.Magenta)),
+	)
+	__tui_0.AddChild(__tui_5)
+	__tui_6 := tui.New(
+		tui.WithText("Submit"),
+	)
+	__tui_0.AddChild(__tui_6)
+	__tui_7 := tui.New(
+		tui.WithText("Esc"),
+		tui.WithTextStyle(tui.NewStyle().Bold().Foreground(tui.Magenta)),
+	)
+	__tui_0.AddChild(__tui_7)
+	__tui_8 := tui.New(
+		tui.WithText("Quit"),
+	)
+	__tui_0.AddChild(__tui_8)
+
+	__bindApp := func(app *tui.App) {
+	}
+
+	__unbindApp := func() {
+	}
+
+	view = HelperBarView{
+		Root:      __tui_0,
+		watchers:  watchers,
+		bindApp:   __bindApp,
+		unbindApp: __unbindApp,
+	}
+	return &view
+}
+
 // Compile-time interface satisfaction checks.
 var (
-	_ tui.KeyListener     = (*registerApp)(nil)
-	_ tui.WatcherProvider = (*registerApp)(nil)
+	_ tui.KeyListener = (*registerApp)(nil)
 )

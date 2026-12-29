@@ -1,18 +1,13 @@
 package tui
 
 import (
+	"log/slog"
 	"github.com/IliyanKostov9/passbolt-tui/internal/passbolt"
 	tui "github.com/grindlemire/go-tui"
 )
 
-type submitBtn struct {
-	reference *tui.Ref
-	status    *tui.State[string]
-	focused   *tui.State[bool]
-}
-
 type formRegister struct {
-	submitBtn  submitBtn
+	submitted  *tui.State[bool]
 	address    *tui.State[string]
 	password   *tui.State[string]
 	privateKey *tui.State[string]
@@ -22,11 +17,7 @@ func Init() *formRegister {
 	client, _ := passbolt.NewClient()
 
 	return &formRegister{
-		submitBtn: submitBtn{
-			reference: tui.NewRef(),
-			status:    tui.NewState("[Submit]"),
-			focused:   tui.NewState(false),
-		},
+		submitted:  tui.NewState(false),
 		address:    tui.NewState(client.GetAddress()),
 		password:   tui.NewState(client.GetPassword()),
 		privateKey: tui.NewState(client.GetPrivateKey()),
@@ -34,16 +25,12 @@ func Init() *formRegister {
 }
 
 func (form *formRegister) submit() {
-	if el := form.submitBtn.reference.El(); el != nil {
-		form.submitBtn.status.Set("Submitted!")
+	if form.address.Get() != "" && form.password.Get() != "" && form.privateKey.Get() != "" {
+		return
 	}
-}
 
-func (form *formRegister) submitLabel() string {
-	if form.submitBtn.focused.Get() {
-		return "[Submit]"
-	}
-	return "Submitted!"
+	slog.Info("Form submitted!")
+	form.submitted.Set(true)
 }
 
 func (form *formRegister) KeyMap() tui.KeyMap {
@@ -60,17 +47,29 @@ func (form *formRegister) Watchers() []tui.Watcher {
 
 templ (form *formRegister) Render() {
 	<div class="flex-col items-center justify-center h-full">
-		<div class="border-rounded border-cyan p-2 gap-1 flex-col items-center">
-			<span class="text-cyan font-bold">Passbolt TUI</span>
-			<input value={form.address} width={30} border={tui.BorderRounded} autoFocus={true} placeholder="Type your address" onChange={func(text string) {form.address.Set(text)}} />
-			<input value={form.password} width={30} border={tui.BorderRounded} autoFocus={true} placeholder="Type your password..." onChange={func(text string) {form.password.Set(text)}} />
-			<button
-				ref={form.submitBtn.reference}
-				onActivate={form.submit}
-				// onFocus={func () {return "<span class='text-[#ff6600]'>Submit</span>"}}
-				// onBlur={func() {return "Submit"}}
-			>{form.submitLabel()}</button>
-			<br />
-		</div>
+		<span class="text-cyan font-bold">Passbolt TUI (by Iliyan Kostov)</span>
+		if form.submitted.Get() {
+			<div class="border-rounded border-cyan p-2 gap-1 flex-col items-center">
+				<p>Logged in!</p>
+			</div>
+		} else {
+			<div class="flex-col gap-1 p-2 w-40">
+				<div class="flex-col">
+					<span class="text-cyan font-bold">Address</span>
+					<input value={form.address} width={30} border={tui.BorderRounded} focusColor={tui.BrightGreen} autoFocus={true} placeholder="Type your address" onChange={func(text string) {form.address.Set(text)}} />
+				</div>
+				<div class="flex-col">
+					<span class="text-cyan font-bold">Password</span>
+					<input value={form.password} width={30} border={tui.BorderRounded} focusColor={tui.BrightGreen} autoFocus={true} placeholder="Type your password..." onChange={func(text string) {form.password.Set(text)}} />
+				</div>
+				<div class="flex-col">
+					<span class="text-cyan font-bold">Private key</span>
+					<textarea value={form.privateKey} width={40} maxHeight={6} border={tui.BorderRounded} placeholder="Either paste the contents of the private key or define the path" focusColor={tui.BrightGreen} onSubmit={func(text string) {form.privateKey.Set(text)}} />
+				</div>
+				<div class="flex justify-center gap-1 pt-1">
+					<button class="font-bold" onActivate={form.submit}>{"[Submit]"}</button>
+				</div>
+			</div>
+		}
 	</div>
 }

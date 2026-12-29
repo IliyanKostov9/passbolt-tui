@@ -4,18 +4,14 @@
 package tui
 
 import (
+	"log/slog"
+
 	"github.com/IliyanKostov9/passbolt-tui/internal/passbolt"
 	tui "github.com/grindlemire/go-tui"
 )
 
-type submitBtn struct {
-	reference *tui.Ref
-	status    *tui.State[string]
-	focused   *tui.State[bool]
-}
-
 type formRegister struct {
-	submitBtn  submitBtn
+	submitted  *tui.State[bool]
 	address    *tui.State[string]
 	password   *tui.State[string]
 	privateKey *tui.State[string]
@@ -25,11 +21,7 @@ func Init() *formRegister {
 	client, _ := passbolt.NewClient()
 
 	return &formRegister{
-		submitBtn: submitBtn{
-			reference: tui.NewRef(),
-			status:    tui.NewState("[Submit]"),
-			focused:   tui.NewState(false),
-		},
+		submitted:  tui.NewState(false),
 		address:    tui.NewState(client.GetAddress()),
 		password:   tui.NewState(client.GetPassword()),
 		privateKey: tui.NewState(client.GetPrivateKey()),
@@ -37,16 +29,12 @@ func Init() *formRegister {
 }
 
 func (form *formRegister) submit() {
-	if el := form.submitBtn.reference.El(); el != nil {
-		form.submitBtn.status.Set("Submitted!")
+	if form.address.Get() != "" && form.password.Get() != "" && form.privateKey.Get() != "" {
+		return
 	}
-}
 
-func (form *formRegister) submitLabel() string {
-	if form.submitBtn.focused.Get() {
-		return "[Submit]"
-	}
-	return "Submitted!"
+	slog.Info("Form submitted!")
+	form.submitted.Set(true)
 }
 
 func (form *formRegister) KeyMap() tui.KeyMap {
@@ -69,78 +57,121 @@ func (form *formRegister) Render(app *tui.App) *tui.Element {
 		tui.WithHeightPercent(100.00),
 	)
 	__tui_1 := tui.New(
-		tui.WithBorder(tui.BorderRounded),
-		tui.WithBorderStyle(tui.NewStyle().Foreground(tui.Cyan)),
-		tui.WithPadding(2),
-		tui.WithGap(1),
-		tui.WithDisplay(tui.DisplayFlex), tui.WithDirection(tui.Column),
-		tui.WithAlign(tui.AlignCenter),
-	)
-	__tui_2 := tui.New(
-		tui.WithText("Passbolt TUI"),
+		tui.WithText("Passbolt TUI (by Iliyan Kostov)"),
 		tui.WithTextStyle(tui.NewStyle().Foreground(tui.Cyan).Bold()),
 	)
-	__tui_1.AddChild(__tui_2)
-	__tui_3 := app.MountPersistent(form, 0, func() tui.Component {
-		return tui.NewInput(
-			tui.WithInputValue(form.address),
-			tui.WithInputWidth(30),
-			tui.WithInputBorder(tui.BorderRounded),
-			tui.WithInputAutoFocus(true),
-			tui.WithInputPlaceholder("Type your address"),
-			tui.WithInputOnChange(func(text string) { form.address.Set(text) }),
-		)
-	})
-	__tui_1.AddChild(__tui_3)
-	__tui_4 := app.MountPersistent(form, 1, func() tui.Component {
-		return tui.NewInput(
-			tui.WithInputValue(form.password),
-			tui.WithInputWidth(30),
-			tui.WithInputBorder(tui.BorderRounded),
-			tui.WithInputAutoFocus(true),
-			tui.WithInputPlaceholder("Type your password..."),
-			tui.WithInputOnChange(func(text string) { form.password.Set(text) }),
-		)
-	})
-	__tui_1.AddChild(__tui_4)
-	__tui_5 := tui.New(
-		tui.WithOnActivate(form.submit),
-	)
-	form.submitBtn.reference.Set(__tui_5)
-	__tui_6 := tui.New(tui.WithText(form.submitLabel()))
-	__tui_5.AddChild(__tui_6)
-	__tui_1.AddChild(__tui_5)
-	__tui_7 := tui.New(
-		tui.WithWidth(0),
-		tui.WithHeight(1),
-	)
-	__tui_1.AddChild(__tui_7)
 	__tui_0.AddChild(__tui_1)
+	if form.submitted.Get() {
+		__tui_2 := tui.New(
+			tui.WithBorder(tui.BorderRounded),
+			tui.WithBorderStyle(tui.NewStyle().Foreground(tui.Cyan)),
+			tui.WithPadding(2),
+			tui.WithGap(1),
+			tui.WithDisplay(tui.DisplayFlex), tui.WithDirection(tui.Column),
+			tui.WithAlign(tui.AlignCenter),
+		)
+		__tui_3 := tui.New(
+			tui.WithText("Logged in!"),
+		)
+		__tui_2.AddChild(__tui_3)
+		__tui_0.AddChild(__tui_2)
+	} else {
+		__tui_4 := tui.New(
+			tui.WithDisplay(tui.DisplayFlex), tui.WithDirection(tui.Column),
+			tui.WithGap(1),
+			tui.WithPadding(2),
+			tui.WithWidth(40),
+		)
+		__tui_5 := tui.New(
+			tui.WithDisplay(tui.DisplayFlex), tui.WithDirection(tui.Column),
+		)
+		__tui_6 := tui.New(
+			tui.WithText("Address"),
+			tui.WithTextStyle(tui.NewStyle().Foreground(tui.Cyan).Bold()),
+		)
+		__tui_5.AddChild(__tui_6)
+		__tui_7 := app.MountPersistent(form, 0, func() tui.Component {
+			return tui.NewInput(
+				tui.WithInputValue(form.address),
+				tui.WithInputWidth(30),
+				tui.WithInputBorder(tui.BorderRounded),
+				tui.WithInputFocusColor(tui.BrightGreen),
+				tui.WithInputAutoFocus(true),
+				tui.WithInputPlaceholder("Type your address"),
+				tui.WithInputOnChange(func(text string) { form.address.Set(text) }),
+			)
+		})
+		__tui_5.AddChild(__tui_7)
+		__tui_4.AddChild(__tui_5)
+		__tui_8 := tui.New(
+			tui.WithDisplay(tui.DisplayFlex), tui.WithDirection(tui.Column),
+		)
+		__tui_9 := tui.New(
+			tui.WithText("Password"),
+			tui.WithTextStyle(tui.NewStyle().Foreground(tui.Cyan).Bold()),
+		)
+		__tui_8.AddChild(__tui_9)
+		__tui_10 := app.MountPersistent(form, 1, func() tui.Component {
+			return tui.NewInput(
+				tui.WithInputValue(form.password),
+				tui.WithInputWidth(30),
+				tui.WithInputBorder(tui.BorderRounded),
+				tui.WithInputFocusColor(tui.BrightGreen),
+				tui.WithInputAutoFocus(true),
+				tui.WithInputPlaceholder("Type your password..."),
+				tui.WithInputOnChange(func(text string) { form.password.Set(text) }),
+			)
+		})
+		__tui_8.AddChild(__tui_10)
+		__tui_4.AddChild(__tui_8)
+		__tui_11 := tui.New(
+			tui.WithDisplay(tui.DisplayFlex), tui.WithDirection(tui.Column),
+		)
+		__tui_12 := tui.New(
+			tui.WithText("Private key"),
+			tui.WithTextStyle(tui.NewStyle().Foreground(tui.Cyan).Bold()),
+		)
+		__tui_11.AddChild(__tui_12)
+		__tui_13 := app.MountPersistent(form, 2, func() tui.Component {
+			return tui.NewTextArea(
+				tui.WithTextAreaValue(form.privateKey),
+				tui.WithTextAreaWidth(40),
+				tui.WithTextAreaMaxHeight(6),
+				tui.WithTextAreaBorder(tui.BorderRounded),
+				tui.WithTextAreaPlaceholder("Either paste the contents of the private key or define the path"),
+				tui.WithTextAreaFocusColor(tui.BrightGreen),
+				tui.WithTextAreaOnSubmit(func(text string) { form.privateKey.Set(text) }),
+			)
+		})
+		__tui_11.AddChild(__tui_13)
+		__tui_4.AddChild(__tui_11)
+		__tui_14 := tui.New(
+			tui.WithDisplay(tui.DisplayFlex), tui.WithDirection(tui.Row),
+			tui.WithJustify(tui.JustifyCenter),
+			tui.WithGap(1),
+			tui.WithPaddingTRBL(1, 0, 0, 0),
+		)
+		__tui_15 := tui.New(
+			tui.WithOnActivate(form.submit),
+			tui.WithTextStyle(tui.NewStyle().Bold()),
+		)
+		__tui_16 := tui.New(tui.WithText("[Submit]"))
+		__tui_15.AddChild(__tui_16)
+		__tui_14.AddChild(__tui_15)
+		__tui_4.AddChild(__tui_14)
+		__tui_0.AddChild(__tui_4)
+	}
 
 	return __tui_0
 }
-
-// updatePropsFields is generated. It copies prop fields from fresh onto
-// the receiver. When you override UpdateProps, call this helper instead
-// of hand-maintaining the copy list.
-func (form *formRegister) updatePropsFields(fresh tui.Component) {
-	f, ok := fresh.(*formRegister)
-	if !ok {
-		return
-	}
-	form.submitBtn = f.submitBtn
-}
-
-func (form *formRegister) UpdateProps(fresh tui.Component) {
-	form.updatePropsFields(fresh)
-}
-
-var _ tui.PropsUpdater = (*formRegister)(nil)
 
 // bindAppFields is generated. It wires the component's *tui.App,
 // State, Events, and TextArea fields to app. When you override BindApp,
 // call this helper instead of hand-maintaining the delegation list.
 func (form *formRegister) bindAppFields(app *tui.App) {
+	if form.submitted != nil {
+		form.submitted.BindApp(app)
+	}
 	if form.address != nil {
 		form.address.BindApp(app)
 	}

@@ -1,50 +1,61 @@
 package tui
 
 import (
-	"log/slog"
 	passbolt "github.com/IliyanKostov9/passbolt-tui/internal/passbolt"
 	tui "github.com/grindlemire/go-tui"
 )
 
+const (
+	loginSuccessMsg = "Login succesful!"
+	loginFailedMsg  = "Login failed!"
+)
+
 type registerApp struct {
-	submitted      *tui.State[bool]
-	loginSuccesful *tui.State[bool]
-	submitFocused  *tui.State[bool]
-	address        *tui.State[string]
-	password       *tui.State[string]
-	privateKey     *tui.State[string]
-	client         *passbolt.Client
+	loginMsg      *tui.State[string]
+	loginBtn      *tui.Ref
+	submitFocused *tui.State[bool]
+	address       *tui.State[string]
+	password      *tui.State[string]
+	privateKey    *tui.State[string]
+	client        *passbolt.Client
 }
 
 func Register() *registerApp {
 	client, _ := passbolt.NewClient()
 
 	return &registerApp{
-		submitted:      tui.NewState(false),
-		loginSuccesful: tui.NewState(false),
-		submitFocused:  tui.NewState(false),
-		address:        tui.NewState(client.GetAddress()),
-		password:       tui.NewState(client.GetPassword()),
-		privateKey:     tui.NewState(client.GetPrivateKey()),
-		client:         client,
+		loginMsg:      tui.NewState(""),
+		loginBtn:      tui.NewRef(),
+		submitFocused: tui.NewState(false),
+		address:       tui.NewState(client.GetAddress()),
+		password:      tui.NewState(client.GetPassword()),
+		privateKey:    tui.NewState(client.GetPrivateKey()),
+		client:        client,
 	}
 }
 
-func (form *registerApp) submit() {
-	if form.address.Get() != "" && form.password.Get() != "" && form.privateKey.Get() != "" {
-		return
-	}
-	form.client = &passbolt.NewClientWithCredentials(form.address, form.password, form.privateKey)
-
-	if form.client.Login() {
-		slog.Info("Login succesful!")
-		form.submitted.Set(true)
-		form.loginSuccesful.Set(true)
-	} else {
-		slog.Info("Login failed!")
-		form.loginSuccesful.Set(false)
-	}
-
+// func (form *registerApp) submit() {
+// 	if form.address.Get() == "" || form.password.Get() == "" || form.privateKey.Get() == "" {
+// 		slog.Error("Empty fields")
+// 		form.loginMsg.Set("Empty fields, please fill them up!")
+// 		return
+// 	}
+// 	form.client = passbolt.NewClientWithCredentials(form.address.Get(), form.password.Get(), form.privateKey.Get())
+//
+// 	if form.client.Login() {
+// 		slog.Info("Login succesful!")
+// 		form.loginMsg.Set(loginSuccessMsg)
+// 	} else {
+// 		slog.Error("Login failed!")
+// 		form.loginMsg.Set(loginFailedMsg)
+// 	}
+// }
+func (form *registerApp) HandleMouse(me tui.MouseEvent) bool {
+	return tui.HandleClicks(me,
+		tui.Click(form.loginBtn, func() {
+			form.loginMsg.Set("EOEOEO")
+		}),
+	)
 }
 
 func (form *registerApp) KeyMap() tui.KeyMap {
@@ -52,13 +63,18 @@ func (form *registerApp) KeyMap() tui.KeyMap {
 		tui.On(tui.KeyEscape, func(ke tui.KeyEvent) { ke.App().Stop() }),
 		tui.OnPreemptStop(tui.Rune('j').Alt(), func(ke tui.KeyEvent) { ke.App().FocusPrev() }),
 		tui.OnPreemptStop(tui.Rune('k').Alt(), func(ke tui.KeyEvent) { ke.App().FocusNext() }),
+		tui.OnPreemptStop(tui.KeyEnter, func(ke tui.KeyEvent) {
+			if form.submitFocused.Get() {
+				form.loginMsg.Set("This is focused now")
+			}
+		}),
 	}
 }
 
 templ (form *registerApp) Render() {
 	<div class="flex-col items-center justify-center h-full">
 		<span class="text-cyan font-bold">{"Passbolt TUI (by Iliyan Kostov)"}</span>
-		if form.loginSuccesful.Get() {
+		if form.loginMsg.Get() == loginSuccessMsg {
 			<div class="border-rounded border-cyan p-2 gap-1 flex-col items-center">
 				<p>Logged in!</p>
 			</div>
@@ -78,8 +94,8 @@ templ (form *registerApp) Render() {
 				</div>
 				<div class="flex justify-center gap-1 pt-1">
 					<button
+						ref={form.loginBtn}
 						class="font-bold"
-						onActivate={form.submit}
 						focusColor={tui.BrightGreen}
 						onFocus={func() {form.submitFocused.Set(true)}}
 						onBlur={func() {form.submitFocused.Set(false)}}
@@ -94,6 +110,7 @@ templ (form *registerApp) Render() {
 			</div>
 			@HelperBar()
 		}
+		@StatusBanner(form.loginMsg.Get(),form.loginMsg.Get() == loginSuccessMsg)
 	</div>
 }
 
@@ -111,4 +128,20 @@ templ HelperBar() {
 		<span class="font-bold text-magenta">Esc</span>
 		<span>Quit</span>
 	</div>
+}
+
+templ StatusBanner(message string, success bool) {
+	if message != "" {
+		if success {
+			<div class="w-full border-rounded border-green p-1">
+				<span class="text-green font-bold">{message}</span>
+			</div>
+		} else {
+			<div class="w-full border-rounded border-red p-1">
+				<span class="text-red font-bold">{message}</span>
+			</div>
+		}
+	} else {
+		<div></div>
+	}
 }

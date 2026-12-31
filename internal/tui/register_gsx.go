@@ -4,51 +4,45 @@
 package tui
 
 import (
-	"log/slog"
-
 	passbolt "github.com/IliyanKostov9/passbolt-tui/internal/passbolt"
 	tui "github.com/grindlemire/go-tui"
 )
 
+const (
+	loginSuccessMsg = "Login succesful!"
+	loginFailedMsg  = "Login failed!"
+)
+
 type registerApp struct {
-	submitted      *tui.State[bool]
-	loginSuccesful *tui.State[bool]
-	submitFocused  *tui.State[bool]
-	address        *tui.State[string]
-	password       *tui.State[string]
-	privateKey     *tui.State[string]
-	client         *passbolt.Client
+	loginMsg      *tui.State[string]
+	loginBtn      *tui.Ref
+	submitFocused *tui.State[bool]
+	address       *tui.State[string]
+	password      *tui.State[string]
+	privateKey    *tui.State[string]
+	client        *passbolt.Client
 }
 
 func Register() *registerApp {
 	client, _ := passbolt.NewClient()
 
 	return &registerApp{
-		submitted:      tui.NewState(false),
-		loginSuccesful: tui.NewState(false),
-		submitFocused:  tui.NewState(false),
-		address:        tui.NewState(client.GetAddress()),
-		password:       tui.NewState(client.GetPassword()),
-		privateKey:     tui.NewState(client.GetPrivateKey()),
-		client:         client,
+		loginMsg:      tui.NewState(""),
+		loginBtn:      tui.NewRef(),
+		submitFocused: tui.NewState(false),
+		address:       tui.NewState(client.GetAddress()),
+		password:      tui.NewState(client.GetPassword()),
+		privateKey:    tui.NewState(client.GetPrivateKey()),
+		client:        client,
 	}
 }
 
-func (form *registerApp) submit() {
-	if form.address.Get() != "" && form.password.Get() != "" && form.privateKey.Get() != "" {
-		return
-	}
-	form.client = &passbolt.NewClientWithCredentials(form.address, form.password, form.privateKey)
-
-	if form.client.Login() {
-		slog.Info("Login succesful!")
-		form.submitted.Set(true)
-		form.loginSuccesful.Set(true)
-	} else {
-		slog.Info("Login failed!")
-		form.loginSuccesful.Set(false)
-	}
-
+func (form *registerApp) HandleMouse(me tui.MouseEvent) bool {
+	return tui.HandleClicks(me,
+		tui.Click(form.loginBtn, func() {
+			form.loginMsg.Set("EOEOEO")
+		}),
+	)
 }
 
 func (form *registerApp) KeyMap() tui.KeyMap {
@@ -56,6 +50,11 @@ func (form *registerApp) KeyMap() tui.KeyMap {
 		tui.On(tui.KeyEscape, func(ke tui.KeyEvent) { ke.App().Stop() }),
 		tui.OnPreemptStop(tui.Rune('j').Alt(), func(ke tui.KeyEvent) { ke.App().FocusPrev() }),
 		tui.OnPreemptStop(tui.Rune('k').Alt(), func(ke tui.KeyEvent) { ke.App().FocusNext() }),
+		tui.OnPreemptStop(tui.KeyEnter, func(ke tui.KeyEvent) {
+			if form.submitFocused.Get() {
+				form.loginMsg.Set("This is focused now")
+			}
+		}),
 	}
 }
 
@@ -71,7 +70,7 @@ func (form *registerApp) Render(app *tui.App) *tui.Element {
 		tui.WithTextStyle(tui.NewStyle().Foreground(tui.Cyan).Bold()),
 	)
 	__tui_0.AddChild(__tui_1)
-	if form.loginSuccesful.Get() {
+	if form.loginMsg.Get() == loginSuccessMsg {
 		__tui_2 := tui.New(
 			tui.WithBorder(tui.BorderRounded),
 			tui.WithBorderStyle(tui.NewStyle().Foreground(tui.Cyan)),
@@ -162,11 +161,11 @@ func (form *registerApp) Render(app *tui.App) *tui.Element {
 			tui.WithPaddingTRBL(1, 0, 0, 0),
 		)
 		__tui_15 := tui.New(
-			tui.WithOnActivate(form.submit),
 			tui.WithOnFocus(func() { form.submitFocused.Set(true) }),
 			tui.WithOnBlur(func() { form.submitFocused.Set(false) }),
 			tui.WithTextStyle(tui.NewStyle().Bold()),
 		)
+		form.loginBtn.Set(__tui_15)
 		if form.submitFocused.Get() {
 			__tui_16 := tui.New(
 				tui.WithText("[Submit]"),
@@ -183,6 +182,8 @@ func (form *registerApp) Render(app *tui.App) *tui.Element {
 		__tui_18 := HelperBar()
 		__tui_0.AddChild(__tui_18.Root)
 	}
+	__tui_19 := StatusBanner(form.loginMsg.Get(), form.loginMsg.Get() == loginSuccessMsg)
+	__tui_0.AddChild(__tui_19.Root)
 
 	return __tui_0
 }
@@ -208,11 +209,8 @@ var _ tui.PropsUpdater = (*registerApp)(nil)
 // State, Events, and TextArea fields to app. When you override BindApp,
 // call this helper instead of hand-maintaining the delegation list.
 func (form *registerApp) bindAppFields(app *tui.App) {
-	if form.submitted != nil {
-		form.submitted.BindApp(app)
-	}
-	if form.loginSuccesful != nil {
-		form.loginSuccesful.BindApp(app)
+	if form.loginMsg != nil {
+		form.loginMsg.BindApp(app)
 	}
 	if form.submitFocused != nil {
 		form.submitFocused.BindApp(app)
@@ -340,7 +338,109 @@ func HelperBar() *HelperBarView {
 	return &view
 }
 
+type StatusBannerView struct {
+	Root      *tui.Element
+	watchers  []tui.Watcher
+	bindApp   func(*tui.App)
+	unbindApp func()
+}
+
+func (v *StatusBannerView) UnbindApp() {
+	if v.unbindApp != nil {
+		v.unbindApp()
+	}
+}
+
+func (v *StatusBannerView) GetRoot() *tui.Element { return v.Root }
+
+func (v *StatusBannerView) GetWatchers() []tui.Watcher { return v.watchers }
+
+func (v *StatusBannerView) Render(app *tui.App) *tui.Element { return v.Root }
+
+func (v *StatusBannerView) BindApp(app *tui.App) {
+	if v.bindApp != nil {
+		v.bindApp(app)
+	}
+}
+
+func (v *StatusBannerView) UpdateProps(fresh tui.Component) {
+	f, ok := fresh.(*StatusBannerView)
+	if !ok {
+		return
+	}
+	v.Root = f.Root
+	v.watchers = f.watchers
+	v.bindApp = f.bindApp
+	v.unbindApp = f.unbindApp
+}
+
+var _ tui.AppBinder = (*StatusBannerView)(nil)
+
+var _ tui.AppUnbinder = (*StatusBannerView)(nil)
+
+var _ tui.PropsUpdater = (*StatusBannerView)(nil)
+
+func StatusBanner(message string, success bool) *StatusBannerView {
+	var view StatusBannerView
+	var watchers []tui.Watcher
+
+	var __tui_0 *tui.Element
+	if message != "" {
+		if success {
+			__tui_1 := tui.New(
+				tui.WithWidthPercent(100.00),
+				tui.WithBorder(tui.BorderRounded),
+				tui.WithBorderStyle(tui.NewStyle().Foreground(tui.Green)),
+				tui.WithPadding(1),
+			)
+			__tui_2 := tui.New(
+				tui.WithText(message),
+				tui.WithTextStyle(tui.NewStyle().Foreground(tui.Green).Bold()),
+			)
+			__tui_1.AddChild(__tui_2)
+			if __tui_0 == nil {
+				__tui_0 = __tui_1
+			}
+		} else {
+			__tui_3 := tui.New(
+				tui.WithWidthPercent(100.00),
+				tui.WithBorder(tui.BorderRounded),
+				tui.WithBorderStyle(tui.NewStyle().Foreground(tui.Red)),
+				tui.WithPadding(1),
+			)
+			__tui_4 := tui.New(
+				tui.WithText(message),
+				tui.WithTextStyle(tui.NewStyle().Foreground(tui.Red).Bold()),
+			)
+			__tui_3.AddChild(__tui_4)
+			if __tui_0 == nil {
+				__tui_0 = __tui_3
+			}
+		}
+	} else {
+		__tui_5 := tui.New()
+		if __tui_0 == nil {
+			__tui_0 = __tui_5
+		}
+	}
+
+	__bindApp := func(app *tui.App) {
+	}
+
+	__unbindApp := func() {
+	}
+
+	view = StatusBannerView{
+		Root:      __tui_0,
+		watchers:  watchers,
+		bindApp:   __bindApp,
+		unbindApp: __unbindApp,
+	}
+	return &view
+}
+
 // Compile-time interface satisfaction checks.
 var (
-	_ tui.KeyListener = (*registerApp)(nil)
+	_ tui.KeyListener   = (*registerApp)(nil)
+	_ tui.MouseListener = (*registerApp)(nil)
 )
